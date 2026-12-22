@@ -3,7 +3,7 @@ local tool = require 'module/toolModule'
 
 local _M = {}
 
-function init_websocket()
+local function init_websocket()
     local wb, err = server:new{
         timeout = 5000,
         max_payload_len = 65535
@@ -20,14 +20,15 @@ function init_websocket()
     return wb
 end
 
-function handle_messages(wb)
+local function handle_messages(wb)
     while true do
         local data, typ, err = wb:recv_frame()
-        if not data then
+        if wb.fatal then
             ngx.log(ngx.ERR, "failed to receive: ", err)
             return ngx.exit(444)
         end
 
+        -- 閒置超過 timeout 時 recv_frame 回 timeout (非 fatal), 繼續等下一個 frame
         if typ == "close" then
             wb:send_close()
             return
@@ -39,7 +40,7 @@ function handle_messages(wb)
     end
 end
 
-function main()
+local function main()
     local wb, err = init_websocket()
     if not wb then
         return ngx.exit(444)

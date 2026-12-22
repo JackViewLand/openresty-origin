@@ -8,17 +8,22 @@ local function swrite(content)
     local phase = ngx.get_phase()
     local rspMsg = concat({localTime, phase, content}, ",")
     
-    local file = io.open(path,'a+')
-    file:write(rspMsg.."\n")
-    file:close()
+    -- log 目錄不存在或沒有寫入權限時 io.open 回傳 nil, 改寫到 nginx error.log
+    local file, err = io.open(path,'a+')
+    if file then
+        file:write(rspMsg.."\n")
+        file:close()
+    else
+        ngx.log(ngx.ERR, "swrite open ", path, " failed: ", err, ", content: ", rspMsg)
+    end
 end
 
 local function read_file(path)
     local file = io.open(path,"r")
     if file == nil then return false end
     local allfile = file:read("a")
-    if allfile == "" then return false end
     file:close()
+    if allfile == "" then return false end
     return allfile
 end
 

@@ -1,7 +1,7 @@
 local tool = require 'module/toolModule'
 local _M = {}
 
-function get()
+local function get()
     local prepareInfo = ngx.shared.prepareInfo
     local envTable = {}
 

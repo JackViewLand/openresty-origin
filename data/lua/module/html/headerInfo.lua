@@ -1,7 +1,6 @@
 local tool = require 'module/toolModule'
 local cjson = require "cjson"
 local _M ={}
-local server_name = ngx.var.server_name
 
 local function getGeneral()
     local general = {}
@@ -12,106 +11,64 @@ local function getGeneral()
     general['method'] = ngx.ctx.method
     general['request_port'] = ngx.ctx.port
     general['client_ip'] = ngx.ctx.remote_addr
-
-    --[[
-    tool.swrite("---------General----------")
-    for k,v in pairs(general) do
-        tool.swrite(k..": "..v)
-    end
-    --]]
-
     return general
-end	
-
-local function getRequestHeaders()
-    local requestHeaders = ngx.req.get_headers() or {}
-
-    --[[
-    tool.swrite("-----Request Headers------")
-    for k,v in pairs(requestHeaders) do 
-        tool.swrite(k..": "..v)
-    end
-    --]]
-    
-    return requestHeaders
 end
 
+local function getRequestHeaders()
+    return ngx.req.get_headers() or {}
+end
+
+-- 用途: 回傳請求 args 的 table, rewrite 階段已解析時沿用 ngx.ctx.args
 local function getRequestArgs()
-    local requestArgs = ngx.var.args or {}
-
-    --[[
-    tool.swrite("-------Request args-------")
-    for k,v in pairs(requestArgs) do 
-        tool.swrite(k..": "..v)
+    local requestArgs = ngx.ctx.args
+    if type(requestArgs) == "table" then
+        return requestArgs
     end
-    --]]
-
-    return requestArgs
+    return ngx.req.get_uri_args() or {}
 end
 
 local function getResponseHeaders()
-    local responseHeaders = ngx.resp.get_headers() or {}
+    return ngx.resp.get_headers() or {}
+end
 
-    --[[
-    tool.swrite("-----Response Headers-----")
-    for k,v in pairs(responseHeaders) do 
-        tool.swrite(k..": "..v)
+-- 用途: 逐項印出 key: value, 值是 table (同名多個) 時轉成 json, 其他型別 (boolean 等) 轉成字串
+local function sayItems(items)
+    for itemKey, itemValue in pairs(items) do
+        local valueText = ""
+        if type(itemValue) == "table" then
+            valueText = cjson.encode(itemValue)
+        else
+            valueText = tostring(itemValue)
+        end
+        ngx.say(tostring(itemKey)..": "..valueText)
     end
-    --]]
-
-    return responseHeaders
 end
 
 local function show()
     local prepareInfo = ngx.shared.prepareInfo
     local container = prepareInfo:get("SERVER")
+    -- server_name 每個請求重新取, 放在模組層級會一直沿用第一個請求的值
+    local serverName = ngx.var.server_name or ""
     ngx.header.content_type = 'text/plain'
     ngx.say("Information ViewController")
-    ngx.say("==== "..server_name.." =====")
+    ngx.say("==== "..serverName.." =====")
     ngx.say(container)
     ngx.say(" ")
 
-    local general = getGeneral()
-    local requestHeaders = getRequestHeaders()
-    local requestArgs = getRequestArgs()
-    local responseHeaders = getResponseHeaders()
-
     ngx.say("---------General----------")
-    for k,v in pairs(general) do
-        ngx.say(k..": "..v)
-    end
+    sayItems(getGeneral())
     ngx.say(" ")
     ngx.say("-----Request Headers------")
-    for k,v in pairs(requestHeaders) do
-        if type(v) == "table" then
-             v = cjson.encode(v)
-        end
-        ngx.say(k..": "..v)
-    end
+    sayItems(getRequestHeaders())
     ngx.say(" ")
     ngx.say("-------Request args-------")
-    if type(requestArgs) == "string" then
-        ngx.say("args: "..requestArgs)
-    elseif type(requestArgs) == "table" then
-        for k,v in pairs(requestArgs) do
-            if type(v) == "table" then
-                v = cjson.encode(v)
-            end
-            ngx.say(k..": "..v)
-        end
-    end
+    sayItems(getRequestArgs())
     ngx.say(" ")
     ngx.say("-----Response Headers-----")
-    for k,v in pairs(responseHeaders) do
-        if type(v) == "table" then
-             v = cjson.encode(v)
-        end
-        ngx.say(k..": "..v)
-    end
+    sayItems(getResponseHeaders())
     ngx.say(" ")
 end
 
 _M.show = show
 
 return _M
-

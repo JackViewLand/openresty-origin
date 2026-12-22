@@ -35,14 +35,6 @@ local function setCtx(ctx)
     ctx["request_header_tbl"] = reqHeader
 end
 
-local function waf_bucket()
-    if bucket.search() then
-        tool.swrite("hit bucket ip")
-        ngx.exit(444)
-    end
-end
-
 local _M = ntable(0,1)
 _M.setCtx = setCtx
-_M.waf_bucket = waf_bucket
 return _M
